@@ -1,0 +1,931 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MOON — Simulación Montecarlo</title>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Share+Tech+Mono&family=Exo+2:wght@300;400;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #050a14;
+    --surface: #0a1628;
+    --surface2: #0f2040;
+    --accent: #00d4ff;
+    --accent2: #7b61ff;
+    --accent3: #00ff9d;
+    --warn: #ff6b35;
+    --text: #c8e6ff;
+    --text-dim: #5a8ab0;
+    --border: #1a3a5c;
+    --glow: 0 0 20px rgba(0,212,255,0.3);
+    --glow2: 0 0 20px rgba(123,97,255,0.3);
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Exo 2', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Starfield */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      radial-gradient(1px 1px at 10% 20%, rgba(255,255,255,0.6) 0%, transparent 100%),
+      radial-gradient(1px 1px at 30% 60%, rgba(255,255,255,0.4) 0%, transparent 100%),
+      radial-gradient(1px 1px at 70% 10%, rgba(255,255,255,0.5) 0%, transparent 100%),
+      radial-gradient(1px 1px at 85% 80%, rgba(255,255,255,0.3) 0%, transparent 100%),
+      radial-gradient(1px 1px at 50% 40%, rgba(255,255,255,0.6) 0%, transparent 100%),
+      radial-gradient(1px 1px at 15% 85%, rgba(255,255,255,0.4) 0%, transparent 100%),
+      radial-gradient(1px 1px at 90% 35%, rgba(255,255,255,0.5) 0%, transparent 100%),
+      radial-gradient(1px 1px at 60% 70%, rgba(255,255,255,0.3) 0%, transparent 100%),
+      radial-gradient(1px 1px at 40% 90%, rgba(255,255,255,0.6) 0%, transparent 100%),
+      radial-gradient(1px 1px at 25% 15%, rgba(255,255,255,0.4) 0%, transparent 100%);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .container {
+    max-width: 1600px;
+    margin: 0 auto;
+    padding: 20px;
+    position: relative;
+    z-index: 1;
+  }
+
+  /* Header */
+  header {
+    text-align: center;
+    padding: 40px 0 30px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 30px;
+    position: relative;
+  }
+
+  header::after {
+    content: '';
+    position: absolute;
+    bottom: -1px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 200px;
+    height: 2px;
+    background: linear-gradient(90deg, transparent, var(--accent), transparent);
+  }
+
+  .moon-icon {
+    font-size: 48px;
+    display: block;
+    margin-bottom: 10px;
+    filter: drop-shadow(0 0 20px rgba(0,212,255,0.8));
+    animation: pulse 3s ease-in-out infinite;
+  }
+
+  @keyframes pulse {
+    0%, 100% { filter: drop-shadow(0 0 20px rgba(0,212,255,0.8)); }
+    50% { filter: drop-shadow(0 0 40px rgba(0,212,255,1)); }
+  }
+
+  h1 {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 2.5rem;
+    font-weight: 900;
+    letter-spacing: 0.15em;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    text-transform: uppercase;
+  }
+
+  .subtitle {
+    font-family: 'Share Tech Mono', monospace;
+    color: var(--text-dim);
+    font-size: 0.85rem;
+    margin-top: 8px;
+    letter-spacing: 0.2em;
+  }
+
+  /* Panels */
+  .panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 24px;
+    margin-bottom: 20px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .panel::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0;
+    right: 0; height: 2px;
+    background: linear-gradient(90deg, var(--accent2), var(--accent), var(--accent3));
+  }
+
+  .panel-title {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 0.8rem;
+    letter-spacing: 0.2em;
+    color: var(--accent);
+    text-transform: uppercase;
+    margin-bottom: 20px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .panel-title::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: linear-gradient(90deg, var(--border), transparent);
+  }
+
+  /* Config grid */
+  .config-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 16px;
+  }
+
+  .field {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  label {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.72rem;
+    color: var(--text-dim);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+
+  input[type=number] {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    color: var(--accent);
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 1rem;
+    padding: 10px 14px;
+    outline: none;
+    transition: border-color 0.2s, box-shadow 0.2s;
+    width: 100%;
+  }
+
+  input[type=number]:focus {
+    border-color: var(--accent);
+    box-shadow: var(--glow);
+  }
+
+  /* Button */
+  .btn {
+    background: linear-gradient(135deg, var(--accent2), var(--accent));
+    border: none;
+    border-radius: 8px;
+    color: #fff;
+    cursor: pointer;
+    font-family: 'Orbitron', sans-serif;
+    font-size: 0.85rem;
+    font-weight: 700;
+    letter-spacing: 0.15em;
+    padding: 14px 32px;
+    text-transform: uppercase;
+    transition: opacity 0.2s, transform 0.1s, box-shadow 0.2s;
+    box-shadow: var(--glow2);
+  }
+
+  .btn:hover { opacity: 0.9; box-shadow: 0 0 30px rgba(123,97,255,0.6); }
+  .btn:active { transform: scale(0.98); }
+  .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+  /* Progress */
+  #progress-wrap {
+    display: none;
+    margin-top: 16px;
+  }
+
+  .progress-bar-bg {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    height: 8px;
+    overflow: hidden;
+  }
+
+  .progress-bar-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--accent2), var(--accent));
+    border-radius: 20px;
+    transition: width 0.1s linear;
+    box-shadow: 0 0 10px var(--accent);
+  }
+
+  #progress-label {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.75rem;
+    color: var(--text-dim);
+    margin-top: 8px;
+    text-align: right;
+  }
+
+  /* KPI cards */
+  .kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 16px;
+  }
+
+  .kpi-card {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 18px;
+    position: relative;
+    overflow: hidden;
+    transition: box-shadow 0.2s;
+  }
+
+  .kpi-card:hover { box-shadow: var(--glow); }
+
+  .kpi-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; bottom: 0;
+    width: 3px;
+  }
+
+  .kpi-card.blue::before { background: var(--accent); }
+  .kpi-card.purple::before { background: var(--accent2); }
+  .kpi-card.green::before { background: var(--accent3); }
+  .kpi-card.orange::before { background: var(--warn); }
+
+  .kpi-label {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.68rem;
+    color: var(--text-dim);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    margin-bottom: 8px;
+    line-height: 1.4;
+  }
+
+  .kpi-value {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 1.5rem;
+    font-weight: 700;
+  }
+
+  .kpi-card.blue .kpi-value { color: var(--accent); }
+  .kpi-card.purple .kpi-value { color: var(--accent2); }
+  .kpi-card.green .kpi-value { color: var(--accent3); }
+  .kpi-card.orange .kpi-value { color: var(--warn); }
+
+  .kpi-sub {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.68rem;
+    color: var(--text-dim);
+    margin-top: 4px;
+  }
+
+  /* Table */
+  .table-outer {
+    position: relative;
+  }
+
+  .scroll-mirror-top {
+    overflow-x: auto;
+    overflow-y: hidden;
+    border-radius: 8px 8px 0 0;
+    border: 1px solid var(--border);
+    border-bottom: none;
+  }
+
+  .scroll-mirror-top-inner {
+    height: 12px; /* just enough to show scrollbar */
+  }
+
+  .table-wrap {
+    overflow-x: auto;
+    border-radius: 0 0 8px 8px;
+    border: 1px solid var(--border);
+  }
+
+  /* Input error state */
+  input.input-error {
+    border-color: var(--warn) !important;
+    box-shadow: 0 0 10px rgba(255,107,53,0.4) !important;
+  }
+
+  .field-error {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.65rem;
+    color: var(--warn);
+    margin-top: 2px;
+    min-height: 14px;
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.72rem;
+  }
+
+  thead th {
+    background: var(--surface2);
+    color: var(--accent);
+    padding: 10px 8px;
+    text-align: center;
+    border-bottom: 1px solid var(--border);
+    white-space: nowrap;
+    font-size: 0.65rem;
+    letter-spacing: 0.05em;
+    position: sticky;
+    top: 0;
+    z-index: 2;
+  }
+
+  tbody tr {
+    border-bottom: 1px solid rgba(26,58,92,0.4);
+    transition: background 0.1s;
+  }
+
+  tbody tr:hover { background: rgba(0,212,255,0.04); }
+
+  tbody tr.highlight-last {
+    background: rgba(123,97,255,0.15);
+    border-top: 1px solid var(--accent2);
+    border-bottom: 1px solid var(--accent2);
+  }
+
+  tbody tr.highlight-last td { color: #fff; }
+
+  td {
+    padding: 7px 8px;
+    text-align: center;
+    color: var(--text);
+    white-space: nowrap;
+  }
+
+  td.row-num {
+    color: var(--text-dim);
+    font-weight: bold;
+  }
+
+  td.si { color: var(--accent3); }
+  td.no { color: var(--text-dim); }
+  td.num { color: var(--accent); }
+  td.acum { color: #a0c0ff; }
+
+  /* Section label for last row */
+  .last-row-badge {
+    display: inline-block;
+    background: var(--accent2);
+    color: #fff;
+    font-family: 'Orbitron', monospace;
+    font-size: 0.6rem;
+    padding: 2px 6px;
+    border-radius: 4px;
+    margin-left: 6px;
+    letter-spacing: 0.1em;
+  }
+
+  /* UTN badge */
+  .utn-badge {
+    text-align: center;
+    padding: 20px 0 10px;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.72rem;
+    color: var(--text-dim);
+    letter-spacing: 0.15em;
+  }
+
+  #results { display: none; }
+
+  .separator-row td {
+    background: rgba(0,212,255,0.05);
+    color: var(--accent);
+    text-align: center;
+    font-family: 'Orbitron', sans-serif;
+    font-size: 0.65rem;
+    letter-spacing: 0.1em;
+    padding: 6px;
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <span class="moon-icon">🌕</span>
+    <h1>MOON</h1>
+    <p class="subtitle">UTN FRC &mdash; 4K2 &mdash; GRUPO 15 &mdash; SIMULACIÓN MONTECARLO &mdash; TP #3 &mdash; 2026</p>
+  </header>
+
+  <!-- CONFIG -->
+  <div class="panel">
+    <div class="panel-title">⚙ Parámetros de Simulación</div>
+    <div class="config-grid">
+      <div class="field">
+        <label>N — Total de días a simular</label>
+        <input type="number" id="cfg-n" value="1000" min="200" max="1000000">
+        <div class="field-error" id="err-n"></div>
+      </div>
+      <div class="field">
+        <label>Fila-i — Inicio del vector de estado</label>
+        <input type="number" id="cfg-i" value="1" min="1">
+        <div class="field-error" id="err-i"></div>
+      </div>
+      <div class="field">
+        <label>T. tramo mín (min)</label>
+        <input type="number" id="cfg-tmin" value="3" min="0.1" step="0.5">
+        <div class="field-error" id="err-tmin"></div>
+      </div>
+      <div class="field">
+        <label>T. tramo máx (min)</label>
+        <input type="number" id="cfg-tmax" value="5" min="0.1" step="0.5">
+        <div class="field-error" id="err-tmax"></div>
+      </div>
+      <div class="field">
+        <label>Media parada estación (min)</label>
+        <input type="number" id="cfg-pmedia" value="2" min="0" step="0.1">
+        <div class="field-error" id="err-pmedia"></div>
+      </div>
+      <div class="field">
+        <label>Desvío parada estación (seg)</label>
+        <input type="number" id="cfg-pdesvio" value="37" min="0">
+        <div class="field-error" id="err-pdesvio"></div>
+      </div>
+      <div class="field">
+        <label>T. extra administrativa (min)</label>
+        <input type="number" id="cfg-textra" value="6" min="0" step="0.5">
+        <div class="field-error" id="err-textra"></div>
+      </div>
+      <div class="field">
+        <label>Prob. 2 tramos (%)</label>
+        <input type="number" id="cfg-p2" value="30" min="0" max="100">
+        <div class="field-error" id="err-p2"></div>
+      </div>
+      <div class="field">
+        <label>Prob. 3 tramos (%)</label>
+        <input type="number" id="cfg-p3" value="45" min="0" max="100">
+        <div class="field-error" id="err-p3"></div>
+      </div>
+      <div class="field">
+        <label>Prob. 4 tramos (%)</label>
+        <input type="number" id="cfg-p4" value="25" min="0" max="100">
+        <div class="field-error" id="err-p4"></div>
+      </div>
+      <div class="field">
+        <label>Prob. parada estación (%)</label>
+        <input type="number" id="cfg-pparada" value="50" min="0" max="100">
+        <div class="field-error" id="err-pparada"></div>
+      </div>
+      <div class="field">
+        <label>Prob. mantenimiento (%)</label>
+        <input type="number" id="cfg-pmant" value="45" min="0" max="100">
+        <div class="field-error" id="err-pmant"></div>
+      </div>
+      <div class="field">
+        <label>Prob. parada extra (%)</label>
+        <input type="number" id="cfg-pextra" value="30" min="0" max="100">
+        <div class="field-error" id="err-pextra"></div>
+      </div>
+    </div>
+    <div style="margin-top:20px; display:flex; gap:12px; align-items:center; flex-wrap:wrap;">
+      <button class="btn" id="btn-sim" onclick="runSimulation()">▶ Iniciar Simulación</button>
+      <span id="status-msg" style="font-family:'Share Tech Mono',monospace;font-size:0.8rem;color:var(--text-dim);"></span>
+    </div>
+    <div id="progress-wrap">
+      <div class="progress-bar-bg"><div class="progress-bar-fill" id="prog-fill" style="width:0%"></div></div>
+      <div id="progress-label">0%</div>
+    </div>
+  </div>
+
+  <!-- RESULTS -->
+  <div id="results">
+
+    <!-- KPIs -->
+    <div class="panel">
+      <div class="panel-title">📊 Resultados de la Simulación</div>
+      <div class="kpi-grid" id="kpi-grid"></div>
+    </div>
+
+    <!-- VARIABLES PROPUESTAS -->
+    <div class="panel">
+      <div class="panel-title">🔬 Variables Propuestas por el Grupo</div>
+      <div class="kpi-grid" id="kpi-extra"></div>
+    </div>
+
+    <!-- TABLE -->
+    <div class="panel">
+      <div class="panel-title" id="table-title">📋 Vector de Estado — Filas i a i+200 + Fila N</div>
+      <div class="table-outer">
+        <div class="scroll-mirror-top" id="scroll-top">
+          <div class="scroll-mirror-top-inner" id="scroll-top-inner"></div>
+        </div>
+        <div class="table-wrap" id="scroll-bottom">
+          <table id="sim-table">
+            <thead id="thead"></thead>
+            <tbody id="tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <div class="utn-badge">SIMULACIÓN &bull; UTN FRC &bull; INGENIERÍA EN SISTEMAS &bull; 2026</div>
+</div>
+
+<script>
+// ─── Box-Muller normal distribution ───────────────────────────────────────────
+function randNormal(mean, std) {
+  let u = 0, v = 0;
+  while (u === 0) u = Math.random();
+  while (v === 0) v = Math.random();
+  return mean + std * Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
+}
+
+// ─── Uniform ──────────────────────────────────────────────────────────────────
+function randUniform(a, b) {
+  return a + Math.random() * (b - a);
+}
+
+// ─── Main simulation ──────────────────────────────────────────────────────────
+function simulate(N, i_start, params) {
+  const {
+    tmin, tmax, pmedia, pdesvio_seg,
+    textra, p2, p3, p4,
+    pparada, pmant, pextra
+  } = params;
+
+  // Acumuladores globales
+  let acTotalTime = 0;
+  let acParadasEst = 0;
+  let acParadasExt = 0;
+  let acAmbas = 0;
+  let acNinguna = 0;
+  let maxTime = -Infinity;
+  let minTime = Infinity;
+  let acTramos = 0;
+  let contMant4 = 0;
+  let dias4Tramos = 0;
+  let acTParada = 0;
+  let contParadasEst = 0;
+  let maxT3real = 0;
+
+  const displayRows = [];
+  const i_end = i_start + 200;
+
+  for (let day = 1; day <= N; day++) {
+    const rndTram = Math.random();
+    let tramos;
+    if      (rndTram < p2)       { tramos = 2; }
+    else if (rndTram < p2 + p3)  { tramos = 3; }
+    else                          { tramos = 4; }
+
+    const rndPar = Math.random();
+    const hayParada = rndPar < pparada;
+    let tParada = 0;
+    if (hayParada) {
+      tParada = randNormal(pmedia * 60, pdesvio_seg);
+    }
+
+    // RND individuales por tramo
+    const rnd1 = Math.random();
+    const rnd2 = Math.random();
+    const rnd3 = Math.random();
+    const rnd4 = Math.random();
+
+    const t1 = tmin * 60 + rnd1 * (tmax - tmin) * 60;
+    const t2 = tmin * 60 + rnd2 * (tmax - tmin) * 60;
+    const t3raw = tmin * 60 + rnd3 * (tmax - tmin) * 60;
+    let t4 = 0;
+
+    let rndMant = 0, hayMant = false, t3real = 0;
+
+    if (tramos === 2) {
+      t3real = 0;
+      rndMant = 0;
+      hayMant = false;
+    } else {
+      rndMant = Math.random();
+      hayMant = rndMant < pmant;
+      t3real = hayMant ? t3raw * 2 : t3raw;
+    }
+
+    if (tramos === 4) {
+      t4 = tmin * 60 + rnd4 * (tmax - tmin) * 60;
+      dias4Tramos++;
+      if (hayMant) contMant4++;
+    }
+
+    const rndExtra = Math.random();
+    const hayExtra = rndExtra < pextra;
+    const tExtra = hayExtra ? textra * 60 : 0;
+
+    let tTotal;
+    if (tramos === 2)      tTotal = t1 + t2 + tParada + tExtra;
+    else if (tramos === 3) tTotal = t1 + t2 + t3real + tParada + tExtra;
+    else                   tTotal = t1 + t2 + t3real + t4 + tParada + tExtra;
+
+    acTotalTime += tTotal;
+    if (hayParada)  acParadasEst++;
+    if (hayExtra)   acParadasExt++;
+    if (hayParada && hayExtra)  acAmbas++;
+    if (!hayParada && !hayExtra) acNinguna++;
+    if (tTotal > maxTime) maxTime = tTotal;
+    if (tTotal < minTime) minTime = tTotal;
+    acTramos += tramos;
+    if (hayParada) { acTParada += tParada; contParadasEst++; }
+    if (t3real > maxT3real) maxT3real = t3real;
+
+    if ((day >= i_start && day <= i_end) || day === N) {
+      displayRows.push({
+        day, rndTram, tramos,
+        rndPar, hayParada, tParada,
+        rnd1, t1, rnd2, t2, rnd3, t3raw, rndMant, hayMant, t3real,
+        rnd4, t4,
+        rndExtra, hayExtra, tExtra, tTotal,
+        acTotalTime, acParadasEst, acParadasExt, acAmbas, acNinguna,
+        maxTime, minTime,
+        acTramos, contMant4, dias4Tramos,
+        uTramos: acTramos / day,
+        maxT3real,
+        isLast: day === N
+      });
+    }
+  }
+
+  return {
+    displayRows,
+    stats: {
+      N,
+      promedio: acTotalTime / N,
+      pctAmbas: (acAmbas / N) * 100,
+      cntNinguna: acNinguna,
+      maxTime,
+      minTime,
+      uTramos: acTramos / N,
+      pctMant4: dias4Tramos > 0 ? (contMant4 / dias4Tramos) * 100 : 0,
+      promTParada: contParadasEst > 0 ? acTParada / contParadasEst : 0,
+      maxT3real,
+    }
+  };
+}
+
+// ─── Format ───────────────────────────────────────────────────────────────────
+function fmtSec(s) {
+  if (s === 0 || s === null || s === undefined) return '0.00';
+  return s.toFixed(2);
+}
+
+function fmtMin(s) {
+  return (s / 60).toFixed(4);
+}
+
+// ─── Validation ───────────────────────────────────────────────────────────────
+function validateInputs() {
+  let valid = true;
+
+  function check(id, errId, condition, msg) {
+    const el = document.getElementById(id);
+    const err = document.getElementById(errId);
+    const val = parseFloat(el.value);
+    if (isNaN(val) || condition(val)) {
+      el.classList.add('input-error');
+      err.textContent = msg;
+      valid = false;
+    } else {
+      el.classList.remove('input-error');
+      err.textContent = '';
+    }
+    return val;
+  }
+
+  const N     = check('cfg-n',      'err-n',      v => v < 200,              'Mínimo 200 días');
+  const i     = check('cfg-i',      'err-i',      v => v < 1,                'Mínimo fila 1');
+  const tmin  = check('cfg-tmin',   'err-tmin',   v => v <= 0,               'Debe ser > 0');
+  const tmax  = check('cfg-tmax',   'err-tmax',   v => v <= 0,               'Debe ser > 0');
+  const pmed  = check('cfg-pmedia', 'err-pmedia', v => v < 0,                'No puede ser negativo');
+  const pdes  = check('cfg-pdesvio','err-pdesvio',v => v < 0,                'No puede ser negativo');
+  const text  = check('cfg-textra', 'err-textra', v => v < 0,                'No puede ser negativo');
+  const p2    = check('cfg-p2',     'err-p2',     v => v < 0 || v > 100,     'Entre 0 y 100');
+  const p3    = check('cfg-p3',     'err-p3',     v => v < 0 || v > 100,     'Entre 0 y 100');
+  const p4    = check('cfg-p4',     'err-p4',     v => v < 0 || v > 100,     'Entre 0 y 100');
+  const ppar  = check('cfg-pparada','err-pparada',v => v < 0 || v > 100,     'Entre 0 y 100');
+  const pmant = check('cfg-pmant',  'err-pmant',  v => v < 0 || v > 100,     'Entre 0 y 100');
+  const pext  = check('cfg-pextra', 'err-pextra', v => v < 0 || v > 100,     'Entre 0 y 100');
+
+  if (valid && tmax <= tmin) {
+    document.getElementById('cfg-tmax').classList.add('input-error');
+    document.getElementById('err-tmax').textContent = 'Debe ser mayor que T. mín';
+    valid = false;
+  }
+
+  if (valid) {
+    const sumP = p2 + p3 + p4;
+    if (Math.abs(sumP - 100) > 0.01) {
+      ['cfg-p2','cfg-p3','cfg-p4'].forEach(id => document.getElementById(id).classList.add('input-error'));
+      ['err-p2','err-p3','err-p4'].forEach(id => document.getElementById(id).textContent = `Deben sumar 100% (actual: ${sumP.toFixed(1)}%)`);
+      valid = false;
+    }
+  }
+
+  if (valid && i >= N) {
+    document.getElementById('cfg-i').classList.add('input-error');
+    document.getElementById('err-i').textContent = 'Debe ser menor que N';
+    valid = false;
+  }
+
+  return valid;
+}
+
+// ─── Run ──────────────────────────────────────────────────────────────────────
+function runSimulation() {
+  if (!validateInputs()) return;
+
+  const btn = document.getElementById('btn-sim');
+  btn.disabled = true;
+
+  const N = parseInt(document.getElementById('cfg-n').value);
+  const i_start = parseInt(document.getElementById('cfg-i').value);
+  const params = {
+    tmin: parseFloat(document.getElementById('cfg-tmin').value),
+    tmax: parseFloat(document.getElementById('cfg-tmax').value),
+    pmedia: parseFloat(document.getElementById('cfg-pmedia').value),
+    pdesvio_seg: parseFloat(document.getElementById('cfg-pdesvio').value),
+    textra: parseFloat(document.getElementById('cfg-textra').value),
+    p2: parseFloat(document.getElementById('cfg-p2').value) / 100,
+    p3: parseFloat(document.getElementById('cfg-p3').value) / 100,
+    p4: parseFloat(document.getElementById('cfg-p4').value) / 100,
+    pparada: parseFloat(document.getElementById('cfg-pparada').value) / 100,
+    pmant: parseFloat(document.getElementById('cfg-pmant').value) / 100,
+    pextra: parseFloat(document.getElementById('cfg-pextra').value) / 100,
+  };
+
+  document.getElementById('status-msg').textContent = 'Simulando...';
+  document.getElementById('progress-wrap').style.display = 'block';
+  document.getElementById('results').style.display = 'none';
+
+  setTimeout(() => {
+    const result = simulate(N, i_start, params);
+    renderResults(result, N, i_start);
+    btn.disabled = false;
+    document.getElementById('status-msg').textContent = `✓ ${N.toLocaleString()} días simulados`;
+    document.getElementById('progress-wrap').style.display = 'none';
+    document.getElementById('prog-fill').style.width = '100%';
+  }, 50);
+
+  document.getElementById('prog-fill').style.width = '30%';
+  document.getElementById('progress-label').textContent = 'Procesando...';
+}
+
+function renderResults(result, N, i_start) {
+  const { displayRows, stats } = result;
+
+  // ── KPIs ──
+  const kpiGrid = document.getElementById('kpi-grid');
+  kpiGrid.innerHTML = '';
+  const kpis = [
+    { label: '1. Tiempo promedio de traslado', value: (stats.promedio/60).toFixed(4) + ' min', sub: fmtSec(stats.promedio) + ' seg', cls: 'blue' },
+    { label: '2. % días con parada en estación Y parada extra', value: stats.pctAmbas.toFixed(2) + '%', sub: '', cls: 'purple' },
+    { label: '3. Días sin parada en estación NI extra', value: stats.cntNinguna.toLocaleString() + ' días', sub: '', cls: 'green' },
+    { label: '4. Tiempo máximo de traslado', value: (stats.maxTime/60).toFixed(4) + ' min', sub: fmtSec(stats.maxTime) + ' seg', cls: 'orange' },
+    { label: '5. Tiempo mínimo de traslado', value: (stats.minTime/60).toFixed(4) + ' min', sub: fmtSec(stats.minTime) + ' seg', cls: 'blue' },
+  ];
+  kpis.forEach(k => {
+    kpiGrid.innerHTML += `<div class="kpi-card ${k.cls}">
+      <div class="kpi-label">${k.label}</div>
+      <div class="kpi-value">${k.value}</div>
+      ${k.sub ? `<div class="kpi-sub">${k.sub}</div>` : ''}
+    </div>`;
+  });
+
+  const kpiExtra = document.getElementById('kpi-extra');
+  kpiExtra.innerHTML = '';
+  const extras = [
+    { label: '6a. Promedio de tramos por día', value: stats.uTramos.toFixed(4), sub: 'Indica la distribución de rutas usadas', cls: 'green' },
+    { label: '6b. % fallos técnicos en días de 4 tramos', value: stats.pctMant4.toFixed(2) + '%', sub: 'Días de 4 tramos con mantenimiento en tramo 3', cls: 'orange' },
+    { label: '6c. Tiempo máximo del tramo 3 en mantenimiento', value: (stats.maxT3real/60).toFixed(4) + ' min', sub: fmtSec(stats.maxT3real) + ' seg — máx valor de T. Tramo 3 real', cls: 'purple' },
+  ];
+  extras.forEach(k => {
+    kpiExtra.innerHTML += `<div class="kpi-card ${k.cls}">
+      <div class="kpi-label">${k.label}</div>
+      <div class="kpi-value">${k.value}</div>
+      ${k.sub ? `<div class="kpi-sub">${k.sub}</div>` : ''}
+    </div>`;
+  });
+
+  // ── Table title ──
+  document.getElementById('table-title').textContent =
+    `📋 Vector de Estado — Filas ${i_start} a ${i_start+200} + Fila N (${N})`;
+
+  // ── Table headers ──
+  const thead = document.getElementById('thead');
+  const cols = [
+    'Día', 'RND Tram', 'Tramos', 'RND Par', 'Parada', 'T. Parada (seg)',
+    'RND T1', 'Tramo 1 (seg)', 'RND T2', 'Tramo 2 (seg)',
+    'RND T3', 'Tramo 3 raw (seg)', 'RND Mant', 'Manteni', 'T. Tramo 3 real (seg)',
+    'RND T4', 'Tramo 4 (seg)',
+    'RND Extra', 'Extra', 'T. Extra (seg)', 'T. Total (seg)',
+    'T. Total Acum (seg)', 'C. Par. Est.', 'C. Par. Ext.', 'C. Ambas', 'C. Ninguna',
+    'C. Máximo (seg)', 'C. Mínimo (seg)', 'AC. Tramos', 'Cont. Mant 4tr', 'Ū Tramos/día'
+  ];
+  thead.innerHTML = '<tr>' + cols.map(c => `<th>${c}</th>`).join('') + '</tr>';
+
+  // ── Table rows ──
+  const tbody = document.getElementById('tbody');
+  tbody.innerHTML = '';
+
+  let prevDay = -1;
+  displayRows.forEach(r => {
+    if (prevDay !== -1 && r.day > prevDay + 1) {
+      tbody.innerHTML += `<tr class="separator-row"><td colspan="${cols.length}">▼ FILA N = ${r.day} ▼</td></tr>`;
+    }
+    prevDay = r.day;
+
+    const lastBadge = r.isLast && r.day > i_start + 200
+      ? `<span class="last-row-badge">FILA N</span>` : '';
+    const trClass = (r.isLast && r.day > i_start + 200) ? 'highlight-last' : '';
+
+    const mantStr   = (r.tramos === 2) ? '—' : (r.hayMant ? 'si' : 'no');
+    const mantClass = (r.tramos === 2) ? 'no' : (r.hayMant ? 'si' : 'no');
+    const t3rawStr  = (r.tramos === 2) ? '—' : fmtSec(r.t3raw);
+    const t3realStr = (r.tramos === 2) ? '—' : fmtSec(r.t3real);
+    const rndMantStr= (r.tramos === 2) ? '—' : r.rndMant.toFixed(2);
+    const rnd3Str   = (r.tramos === 2) ? '—' : r.rnd3.toFixed(2);
+    const t4Str     = (r.tramos < 4)   ? '—' : fmtSec(r.t4);
+    const rnd4Str   = (r.tramos < 4)   ? '—' : r.rnd4.toFixed(2);
+
+    tbody.innerHTML += `<tr class="${trClass}">
+      <td class="row-num">${r.day}${lastBadge}</td>
+      <td>${r.rndTram.toFixed(2)}</td>
+      <td class="num">${r.tramos}</td>
+      <td>${r.rndPar.toFixed(2)}</td>
+      <td class="${r.hayParada ? 'si' : 'no'}">${r.hayParada ? 'si' : 'no'}</td>
+      <td class="num">${fmtSec(r.tParada)}</td>
+      <td>${r.rnd1.toFixed(2)}</td>
+      <td class="num">${fmtSec(r.t1)}</td>
+      <td>${r.rnd2.toFixed(2)}</td>
+      <td class="num">${fmtSec(r.t2)}</td>
+      <td>${rnd3Str}</td>
+      <td class="num">${t3rawStr}</td>
+      <td>${rndMantStr}</td>
+      <td class="${mantClass}">${mantStr}</td>
+      <td class="num">${t3realStr}</td>
+      <td>${rnd4Str}</td>
+      <td class="num">${t4Str}</td>
+      <td>${r.rndExtra.toFixed(2)}</td>
+      <td class="${r.hayExtra ? 'si' : 'no'}">${r.hayExtra ? 'si' : 'no'}</td>
+      <td class="num">${fmtSec(r.tExtra)}</td>
+      <td class="num">${fmtSec(r.tTotal)}</td>
+      <td class="acum">${fmtSec(r.acTotalTime)}</td>
+      <td class="acum">${r.acParadasEst}</td>
+      <td class="acum">${r.acParadasExt}</td>
+      <td class="acum">${r.acAmbas}</td>
+      <td class="acum">${r.acNinguna}</td>
+      <td class="acum">${fmtSec(r.maxTime)}</td>
+      <td class="acum">${fmtSec(r.minTime)}</td>
+      <td class="acum">${r.acTramos}</td>
+      <td class="acum">${r.contMant4}</td>
+      <td class="acum">${r.uTramos.toFixed(4)}</td>
+    </tr>`;
+  });
+
+  document.getElementById('results').style.display = 'block';
+
+  // ── Sync double scrollbars ──
+  const scrollBottom = document.getElementById('scroll-bottom');
+  const scrollTop    = document.getElementById('scroll-top');
+  const topInner     = document.getElementById('scroll-top-inner');
+
+  // Match inner width to table width
+  setTimeout(() => {
+    topInner.style.width = scrollBottom.scrollWidth + 'px';
+  }, 0);
+
+  scrollTop.addEventListener('scroll', () => {
+    scrollBottom.scrollLeft = scrollTop.scrollLeft;
+  });
+  scrollBottom.addEventListener('scroll', () => {
+    scrollTop.scrollLeft = scrollBottom.scrollLeft;
+  });
+
+  document.getElementById('results').scrollIntoView({ behavior: 'smooth' });
+}
+</script>
+</body>
+</html>
