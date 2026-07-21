@@ -1,1 +1,1 @@
-Simulacion de un caso descripto en la imagen que esta dentro del archivo. 
+Simulacion de un caso descripto en la imagen que esta dentro del archivo excel. Se simulan 100 dias en el excel. El programa HTML simula al menos 200 dias con posibilidad de modificar los parametros. 
